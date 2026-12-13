@@ -91,6 +91,7 @@ body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events:
   <span class="count" id="count"></span>
   <button type="button" id="next" aria-label="Next">›</button>
   <button type="button" id="play" aria-label="Play">▶</button>
+  <button type="button" id="basebtn" aria-label="Switch base map">Map</button>
 </div>
 <div id="note"></div>
 
@@ -159,15 +160,21 @@ const base = MAPBOX_TOKEN
   : {tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Base imagery: Esri, Maxar, Earthstar Geographics'};
 const zoomFor = ([lon, lat, km]) => Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) * (innerWidth - PAD.left - PAD.right) / (km * 1000));
 
+// OpenStreetMap data, CARTO dark style, without place names (we place our own labels)
+const osm = {tiles: ['a', 'b', 'c', 'd'].map(s => `https://${s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png`), tileSize: 256,
+  attribution: '© OpenStreetMap contributors © CARTO'};
+// roads drawn over the satellite image (Esri, from OpenStreetMap and other sources)
+const roads = {tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'], tileSize: 256};
 const map = new maplibregl.Map({
   container: 'map',
-  style: {version: 8, sources: {base: {type: 'raster', maxzoom: 18, ...base}},
-          layers: [{id: 'base', type: 'raster', source: 'base', paint: {'raster-saturation': -1, 'raster-brightness-max': BASE_BRIGHTNESS, 'raster-contrast': 0.08}}]},
+  style: {version: 8, sources: {base: {type: 'raster', maxzoom: 18, ...base}, osm: {type: 'raster', maxzoom: 19, ...osm}, roads: {type: 'raster', maxzoom: 18, ...roads}},
+          layers: [{id: 'base', type: 'raster', source: 'base', paint: {'raster-saturation': -1, 'raster-brightness-max': BASE_BRIGHTNESS, 'raster-contrast': 0.08}},
+                   {id: 'osm', type: 'raster', source: 'osm', layout: {visibility: 'none'}}]},
   center: F.A.slice(0, 2), zoom: zoomFor(F.A), attributionControl: false, fadeDuration: 0
 });
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
 map.addControl(new maplibregl.ScaleControl({unit: 'metric', maxWidth: 140}), 'bottom-left');
-map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Sentinel-2 © ESA Copernicus · iNaturalist · GBIF · © OpenStreetMap contributors'}), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Sentinel-2 © ESA Copernicus · iNaturalist · GBIF · © OpenStreetMap contributors © CARTO · Esri'}), 'bottom-right');
 
 const YEARS = [2023, 2024, 2025, 2026], VEG = [2024, 2025, 2026];
 const T = {duration: 1400, delay: 0};
@@ -180,6 +187,7 @@ map.on('load', async () => {
   map.addSource('reservoir', {type: 'geojson', data: geo.reservoir});
   map.addLayer({id: 'res', type: 'fill', source: 'reservoir', paint: {'fill-color': '#2c5b82', 'fill-opacity': 0, 'fill-opacity-transition': T}});
   YEARS.forEach(y => { img('sat' + y, `img/sat_${y}.webp`); map.addLayer({id: 'sat' + y, type: 'raster', source: 'sat' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}}); });
+  map.addLayer({id: 'roads', type: 'raster', source: 'roads', paint: {'raster-opacity': .55, 'raster-saturation': -1}});
   VEG.forEach(y => { img('veg' + y, `img/veg_${y}.webp`); map.addLayer({id: 'veg' + y, type: 'raster', source: 'veg' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T}}); });
   img('seensrc', 'img/seen_1km.webp'); map.addLayer({id: 'seen', type: 'raster', source: 'seensrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('bedsrc', 'img/bed_outline.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
@@ -261,6 +269,19 @@ addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'h') document.body.classList.toggle('rec');
   if (e.key.toLowerCase() === 'p') toggle();
 });
+// B switches between the satellite image and the OpenStreetMap street map
+let mode = 'sat';
+function setBase(m) {
+  mode = m;
+  map.setLayoutProperty('base', 'visibility', m === 'sat' ? 'visible' : 'none');
+  map.setLayoutProperty('osm', 'visibility', m === 'map' ? 'visible' : 'none');
+  if (map.getLayer('roads')) map.setLayoutProperty('roads', 'visibility', m === 'sat' ? 'visible' : 'none');
+  YEARS.forEach(y => map.getLayer('sat' + y) && map.setLayoutProperty('sat' + y, 'visibility', m === 'sat' ? 'visible' : 'none'));
+  document.getElementById('basebtn').textContent = m === 'sat' ? 'Map' : 'Satellite';
+  document.querySelector('#legend [data-k="sat"] span:last-child').textContent = m === 'sat' ? 'Sentinel-2 satellite image' : 'Street map (OpenStreetMap)';
+}
+document.getElementById('basebtn').onclick = () => setBase(mode === 'sat' ? 'map' : 'sat');
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'b') setBase(mode === 'sat' ? 'map' : 'sat'); });
 let timer = 0;
 function toggle() { if (timer) stop(); else { document.getElementById('play').textContent = '❚❚'; go(step + 1); timer = setInterval(() => go(step + 1), STEP_SECONDS * 1000); } }
 function stop() { clearInterval(timer); timer = 0; document.getElementById('play').textContent = '▶'; }
