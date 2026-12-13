@@ -107,34 +107,33 @@ const COL = ['#4db8ff', '#ffb347', '#c792ff'];   // water, land, air
 // frames: [lon, lat, visible width in km], centred on what the narration is about
 const F = {
   reservoir: [34.35, 47.32, 230], dam: [33.371, 46.777, 24], A: [34.752, 47.59, 78], detail: [34.95, 47.555, 16],
-  B: [34.80, 47.655, 120], khortytsia: [35.10, 47.828, 18], edge: [35.145, 47.72, 24]
+  B: [34.80, 47.655, 120], khortytsia: [35.10, 47.828, 20], edge: [35.145, 47.72, 15]
 };
 const PAD = {left: 364, right: 40, top: 40, bottom: 40};
 // 'AOI' fits our satellite image exactly; 'AOI+city' adds 7 km to the north so Zaporizhzhia is just in view
 const FIT = {AOI: 0, 'AOI+city': 0.065};   // keep the subject clear of the legend column
 // chapters, and one specific finding per shot (placeholder wording, to be edited)
-const CHAPTERS = ['A forest grown in three summers', 'Recorded at the edges', 'The unseen forest'];
+const CHAPTERS = ['A forest grown in three summers', 'Where the records are', 'A closer look'];
+// one wide frame for the whole overview, then the camera only moves in
 const STEPS = [
-  {ch: 0, name: '2023: bare ground',      f: 'AOI',          date: 'Summer 2023',        on: ['sat', 'bed'],               labels: ['nik', 'ene'], sat: 2023,
+  {ch: 0, name: '2023', f: 'AOI+city', date: 'Summer 2023', on: ['sat', 'bed'], labels: ['nik', 'ene'], sat: 2023,
    text: 'The study area: 883 km² of former reservoir bed, under water in 2022. In the first summer after the water left, trees covered just 2 km² of it.'},
-  {ch: 0, name: '2024: 139 km²',          f: 'AOI',          date: 'Summer 2024',        on: ['sat', 'bed', 'veg'],        labels: [], sat: 2024, veg: 2024,
+  {ch: 0, name: '2024', f: 'AOI+city', date: 'Summer 2024', on: ['sat', 'bed', 'veg'], labels: [], sat: 2024, veg: 2024,
    text: 'One year later, satellites map 139 km² of tree cover on the bed: young willow and poplar.'},
-  {ch: 0, name: '2025: 587 km²',          f: 'AOI',          date: 'Summer 2025',        on: ['sat', 'bed', 'veg'],        labels: [], sat: 2025, veg: 2025,
+  {ch: 0, name: '2025', f: 'AOI+city', date: 'Summer 2025', on: ['sat', 'bed', 'veg'], labels: [], sat: 2025, veg: 2025,
    text: 'By 2025, tree cover has grown to 587 km², more than four times the year before.'},
-  {ch: 0, name: '2026: 691 km²',          f: 'AOI',          date: 'Summer 2026',        on: ['sat', 'bed', 'veg'],        labels: ['nik', 'ene'], sat: 2026, veg: 2026,
+  {ch: 0, name: '2026', f: 'AOI+city', date: 'Summer 2026', on: ['sat', 'bed', 'veg'], labels: ['nik', 'ene'], sat: 2026, veg: 2026,
    text: 'In 2026, 691 km² of tree cover, about twelve times the size of Manhattan, on ground that was a lake three years ago.'},
-  {ch: 1, name: 'Forest and city',        f: 'AOI+city',          date: '2004–2026',          on: ['sat', 'veg', 'rec'],        labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'layers',
-   text: '18,605 records of plants and animals, 2004–2026. Most cluster on the city side, to the north-east. The forest, to the south-west, is nearly empty.'},
-  {ch: 1, name: 'Khortytsia Island',      f: 'khortytsia', date: '2004–2026',          on: ['rec', 'river'],             labels: ['kho'], rec: 'layers',
-   text: 'About a quarter of all records come from Khortytsia Island and its banks: a protected island in the middle of Zaporizhzhia, easy to visit.'},
-  {ch: 1, name: 'On the bed',             f: 'AOI',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec'], labels: [], sat: 2026, veg: 2026, rec: 'after',
+  {ch: 1, name: 'Forest and city', f: 'AOI+city', date: '2004–2026', on: ['sat', 'veg', 'rec'], labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'layers',
+   text: '18,605 records of plants and animals, 2004–2026, shared on iNaturalist and in fish surveys. Most cluster on the city side, to the north-east. Few reach the forest.'},
+  {ch: 1, name: 'On the bed', f: 'AOI+city', date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec'], labels: [], sat: 2026, veg: 2026, rec: 'after',
    text: 'Since the dam broke, only 30 records fall on the exposed bed itself, and 16 of them are fish.'},
-  {ch: 2, name: 'Within 1 km',            f: 'AOI',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec', 'seen'], labels: [], sat: 2026, veg: 2026, rec: 'after',
-   text: 'Draw 1 km around every record since the dam broke. 99.2% of the former bed lies outside these circles, and 90% lies more than 3 km from any record.'},
-  {ch: 2, name: 'At the edge',            f: 'edge',       date: 'Since June 6, 2023', on: ['rec'], labels: [], rec: 'after', species: true,
-   text: 'The species recorded closest to the forest: fish, a water snake, a frog, a heron, an eagle. Clues to what may live further in.'},
-  {ch: 2, name: 'Unseen',                 f: 'AOI',          date: 'Summer 2026',        on: ['sat', 'veg', 'bed', 'seen'], labels: [], sat: 2026, veg: 2026,
-   text: 'A forest of 691 km², measured from space, and almost entirely unrecorded on the ground.'}
+  {ch: 1, name: 'Within 1 km', f: 'AOI+city', date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec', 'seen'], labels: [], sat: 2026, veg: 2026, rec: 'after',
+   text: '99.2% of the bed lies more than 1 km from any record. Records follow where people can go: towns, roads and riverbanks. The gap shows where no one has looked, not that nothing lives there.'},
+  {ch: 2, name: 'Khortytsia Island', f: 'khortytsia', date: '2004–2026', on: ['rec', 'river'], labels: ['kho'], rec: 'layers',
+   text: 'About a quarter of all records come from Khortytsia Island and its banks: a protected island in the middle of Zaporizhzhia, easy to visit.'},
+  {ch: 2, name: 'At the edge', f: 'edge', date: 'Since June 6, 2023', on: ['rec'], labels: [], rec: 'after', species: true,
+   text: 'At the north-east tip of the bed, the species recorded closest to the forest: fish in the channels, a water snake, a frog, a heron, an eagle.'}
 ];
 // most-recorded species within 1.5 km of the exposed bed since June 6, 2023 (dx, dy: icon offset in px)
 const SPECIES = [
