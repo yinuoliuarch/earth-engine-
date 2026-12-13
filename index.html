@@ -77,9 +77,9 @@ body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events:
 <div id="legend">
   <div class="hd"><span>Legend</span><span id="lg-date"></span></div>
   <div class="it" data-k="sat"><span class="sym"><i class="sq" style="background:linear-gradient(135deg,#333,#bbb)"></i></span><span>Sentinel-2 satellite image</span></div>
-  <div class="it" data-k="res"><span class="sym"><i class="sq" style="background:#2c5b82"></i></span><span>Kakhovka Reservoir before 2023</span></div>
-  <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Exposed reservoir bed</span></div>
+  <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Former reservoir bed, 883 km²</span></div>
   <div class="it" data-k="veg"><span class="sym"><i class="ramp"></i></span><span>Vegetation, low to high (NDVI)</span></div>
+  <div class="it" data-k="seen"><span class="sym"><i class="sq" style="background:rgba(255,255,255,.3);outline:1.5px solid #fff;outline-offset:-1.5px"></i></span><span>Within 1 km of a record</span></div>
   <div class="it" data-k="river"><span class="sym"><i class="line"></i></span><span>Dnipro River</span></div>
   <div class="it" data-k="rec"><span class="sym" id="lg-rec"></span><span id="lg-rec-t">Species records</span></div>
 </div>
@@ -115,28 +115,31 @@ const F = {
   B: [34.80, 47.655, 120], khortytsia: [35.10, 47.828, 18], edge: [35.145, 47.72, 24]
 };
 const PAD = {left: 364, right: 32, top: 32, bottom: 32};   // keep the subject clear of the legend column
-// chapter panels: placeholder text, to be rewritten
-const CHAPTERS = [
-  {h: 'A lake becomes a forest', t: 'For nearly seventy years, the Kakhovka Reservoir covered the Great Meadow. When the dam was destroyed in June 2023, the water drained away. Willow and poplar seeds landed on the wet ground, and within three summers a young forest of about 691 km² grew where the water had been.'},
-  {h: 'Where life is recorded', t: 'Satellites show where plants grow, not who lives among them. For that we turn to 18,605 species records shared by anglers and naturalists. Most were made near Zaporizhzhia and Khortytsia Island, where people live and walk. Very few come from inside the new forest.'},
-  {h: 'A forest beyond reach', t: 'The former reservoir bed lies on the front line of the war, and much of it is unsafe to enter. While the satellite images fill with green, the life inside the forest remains largely unrecorded.'}
-];
-// each shot: chapter, frame, date in the legend, layers, labels, records mode
+// chapters, and one specific finding per shot (placeholder wording, to be edited)
+const CHAPTERS = ['A forest grown in three summers', 'Recorded at the edges', 'The unseen forest'];
 const STEPS = [
-  {ch: 0, name: 'The reservoir',          f: 'reservoir',  date: 'Before June 2023',   on: ['res', 'river'],              labels: ['res', 'zap', 'nik']},
-  {ch: 0, name: 'The dam is destroyed',   f: 'dam',        date: 'June 6, 2023',       on: ['res', 'river'],              labels: ['dam']},
-  {ch: 0, name: 'The Great Meadow, 2022', f: 'A',          date: 'Summer 2022',        on: ['sat', 'river'],              labels: ['nik', 'ene'], sat: 2022},
-  {ch: 0, name: 'The water drains away',  f: 'A',          date: 'Summer 2023',        on: ['sat', 'bed'],                labels: ['bed'], sat: 2023},
-  {ch: 0, name: 'First plants',           f: 'A',          date: 'Summer 2023',        on: ['sat', 'bed', 'veg'],         labels: [], sat: 2023, veg: 2023},
-  {ch: 0, name: 'One year later',         f: 'A',          date: 'Summer 2024',        on: ['sat', 'bed', 'veg'],         labels: [], sat: 2024, veg: 2024},
-  {ch: 0, name: 'Three summers later',    f: 'A',          date: 'Summer 2026',        on: ['sat', 'bed', 'veg'],         labels: ['nik', 'ene'], sat: 2026, veg: 2026},
-  {ch: 0, name: 'Inside the forest',      f: 'detail',     date: 'Summer 2026',        on: ['sat', 'veg'],                labels: ['forest'], sat: 2026, veg: 2026},
-  {ch: 1, name: 'All records',            f: 'reservoir',  date: '2004–2026',          on: ['res', 'river', 'rec'],       labels: ['zap', 'dam'], rec: 'all'},
-  {ch: 1, name: 'Forest and city',        f: 'B',          date: '2004–2026',          on: ['sat', 'veg', 'rec'],         labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'layers'},
-  {ch: 1, name: 'Since the dam broke',    f: 'B',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'rec'],         labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'after'},
-  {ch: 1, name: 'Khortytsia Island',      f: 'khortytsia', date: 'Since June 6, 2023', on: ['rec', 'river'],              labels: ['kho'], rec: 'after'},
-  {ch: 1, name: 'At the forest edge',     f: 'edge',       date: 'Since June 6, 2023', on: ['sat', 'veg', 'rec'],         labels: [], sat: 2026, veg: 2026, rec: 'after', species: true},
-  {ch: 2, name: 'Beyond reach',           f: 'A',          date: 'Summer 2026',        on: ['sat', 'veg', 'bed', 'rec'],  labels: ['bed', 'ene'], sat: 2026, veg: 2026, rec: 'after'}
+  {ch: 0, name: '2023: bare ground',      f: 'A',          date: 'Summer 2023',        on: ['sat', 'bed'],               labels: ['nik', 'ene'], sat: 2023,
+   text: 'The study area: 883 km² of former reservoir bed, under water in 2022. In the first summer after the water left, trees covered just 2 km² of it.'},
+  {ch: 0, name: '2024: 139 km²',          f: 'A',          date: 'Summer 2024',        on: ['sat', 'bed', 'veg'],        labels: [], sat: 2024, veg: 2024,
+   text: 'One year later, satellites map 139 km² of tree cover on the bed: young willow and poplar.'},
+  {ch: 0, name: '2025: 587 km²',          f: 'A',          date: 'Summer 2025',        on: ['sat', 'bed', 'veg'],        labels: [], sat: 2025, veg: 2025,
+   text: 'By 2025, tree cover has grown to 587 km², more than four times the year before.'},
+  {ch: 0, name: '2026: 691 km²',          f: 'A',          date: 'Summer 2026',        on: ['sat', 'bed', 'veg'],        labels: ['nik', 'ene'], sat: 2026, veg: 2026,
+   text: 'In 2026, 691 km² of tree cover, about twelve times the size of Manhattan, on ground that was a lake three years ago.'},
+  {ch: 0, name: 'Up close',               f: 'detail',     date: 'Summer 2026',        on: ['sat', 'veg'],               labels: [], sat: 2026, veg: 2026,
+   text: 'Up close, a dense young woodland fills the old lake floor, crossed by the channels the water left behind.'},
+  {ch: 1, name: 'Forest and city',        f: 'B',          date: '2004–2026',          on: ['sat', 'veg', 'rec'],        labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'layers',
+   text: '18,605 records of plants and animals, 2004–2026. Most cluster on the city side, to the north-east. The forest, to the south-west, is nearly empty.'},
+  {ch: 1, name: 'Khortytsia Island',      f: 'khortytsia', date: '2004–2026',          on: ['rec', 'river'],             labels: ['kho'], rec: 'layers',
+   text: 'About a quarter of all records come from Khortytsia Island and its banks: a protected island in the middle of Zaporizhzhia, easy to visit.'},
+  {ch: 1, name: 'On the bed',             f: 'A',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec'], labels: [], sat: 2026, veg: 2026, rec: 'after',
+   text: 'Since the dam broke, only 30 records fall on the exposed bed itself, and 16 of them are fish.'},
+  {ch: 2, name: 'Within 1 km',            f: 'A',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'bed', 'rec', 'seen'], labels: [], sat: 2026, veg: 2026, rec: 'after',
+   text: 'Draw 1 km around every record since the dam broke. 99.2% of the former bed lies outside these circles, and 90% lies more than 3 km from any record.'},
+  {ch: 2, name: 'At the edge',            f: 'edge',       date: 'Since June 6, 2023', on: ['sat', 'veg', 'rec', 'seen'], labels: [], sat: 2026, veg: 2026, rec: 'after', species: true,
+   text: 'The species recorded closest to the forest: fish, a water snake, a frog, a heron, an eagle. Clues to what may live further in.'},
+  {ch: 2, name: 'Unseen',                 f: 'A',          date: 'Summer 2026',        on: ['sat', 'veg', 'bed', 'seen'], labels: [], sat: 2026, veg: 2026,
+   text: 'A forest of 691 km², measured from space, and almost entirely unrecorded on the ground.'}
 ];
 // most-recorded species within 1.5 km of the exposed bed since June 6, 2023 (dx, dy: icon offset in px)
 const SPECIES = [
@@ -160,13 +163,13 @@ const map = new maplibregl.Map({
   container: 'map',
   style: {version: 8, sources: {base: {type: 'raster', maxzoom: 18, ...base}},
           layers: [{id: 'base', type: 'raster', source: 'base', paint: {'raster-saturation': -1, 'raster-brightness-max': BASE_BRIGHTNESS, 'raster-contrast': 0.08}}]},
-  center: F.reservoir.slice(0, 2), zoom: zoomFor(F.reservoir), attributionControl: false, fadeDuration: 0
+  center: F.A.slice(0, 2), zoom: zoomFor(F.A), attributionControl: false, fadeDuration: 0
 });
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
 map.addControl(new maplibregl.ScaleControl({unit: 'metric', maxWidth: 140}), 'bottom-left');
 map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Sentinel-2 © ESA Copernicus · iNaturalist · GBIF · © OpenStreetMap contributors'}), 'bottom-right');
 
-const YEARS = [2022, 2023, 2024, 2026], VEG = [2023, 2024, 2026];
+const YEARS = [2023, 2024, 2025, 2026], VEG = [2024, 2025, 2026];
 const T = {duration: 1400, delay: 0};
 
 map.on('load', async () => {
@@ -178,6 +181,7 @@ map.on('load', async () => {
   map.addLayer({id: 'res', type: 'fill', source: 'reservoir', paint: {'fill-color': '#2c5b82', 'fill-opacity': 0, 'fill-opacity-transition': T}});
   YEARS.forEach(y => { img('sat' + y, `img/sat_${y}.webp`); map.addLayer({id: 'sat' + y, type: 'raster', source: 'sat' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}}); });
   VEG.forEach(y => { img('veg' + y, `img/veg_${y}.webp`); map.addLayer({id: 'veg' + y, type: 'raster', source: 'veg' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T}}); });
+  img('seensrc', 'img/seen_1km.webp'); map.addLayer({id: 'seen', type: 'raster', source: 'seensrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('bedsrc', 'img/bed_outline.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   map.addSource('dnipro', {type: 'geojson', data: geo.dnipro});
   map.addLayer({id: 'river', type: 'line', source: 'dnipro', layout: {'line-join': 'round'}, paint: {'line-color': '#7fb6e0', 'line-width': 2, 'line-opacity': 0, 'line-opacity-transition': T}});
@@ -223,6 +227,7 @@ function go(k, instant) {
   YEARS.forEach(y => set('sat' + y, 'raster-opacity', on('sat') && s.sat === y ? 1 : 0));
   VEG.forEach(y => set('veg' + y, 'raster-opacity', on('veg') && s.veg === y ? 1 : 0));
   set('bed', 'raster-opacity', on('bed') ? .9 : 0);
+  set('seen', 'raster-opacity', on('seen') ? 1 : 0);
   set('res', 'fill-opacity', on('res') ? .75 : 0);
   set('river', 'line-opacity', on('river') ? .9 : 0);
   set('rec', 'circle-opacity', on('rec') ? .9 : 0); set('rec', 'circle-stroke-opacity', on('rec') ? .6 : 0);
@@ -231,12 +236,9 @@ function go(k, instant) {
   SPECIES.forEach(sp => sp.el && sp.el.firstElementChild.classList.toggle('on', !!s.species));
   document.querySelectorAll('#legend .it').forEach(it => it.classList.toggle('off', !on(it.dataset.k)));
   document.getElementById('lg-date').textContent = s.date;
-  const ch = CHAPTERS[s.ch], P = document.getElementById('panel');
-  if (P.dataset.ch !== String(s.ch)) {
-    P.classList.add('fade');
-    setTimeout(() => { document.getElementById('p-ch').textContent = 'Chapter ' + (s.ch + 1); document.getElementById('p-h').textContent = ch.h; document.getElementById('p-t').textContent = ch.t; P.classList.remove('fade'); }, instant ? 0 : 500);
-    P.dataset.ch = s.ch;
-  }
+  const P = document.getElementById('panel');
+  P.classList.add('fade');
+  setTimeout(() => { document.getElementById('p-ch').textContent = 'Chapter ' + (s.ch + 1); document.getElementById('p-h').textContent = CHAPTERS[s.ch]; document.getElementById('p-t').textContent = s.text; P.classList.remove('fade'); }, instant ? 0 : 450);
   document.getElementById('count').innerHTML = `<b>${String(step + 1).padStart(2, '0')} / ${STEPS.length}</b>${s.name}`;
   const fr = F[s.f], opts = {center: fr.slice(0, 2), zoom: zoomFor(fr), bearing: 0, pitch: 0, padding: PAD};
   drifting = false; map.stop();
