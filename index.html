@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Forest Beyond Reach</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+@font-face { font-family: "CST Rectangular"; src: url("fonts/CST-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "CST Rectangular"; src: url("fonts/CST-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "CST Medium"; src: url("fonts/CST-Medium.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #map { width: 100%; height: 100%; background: #0b0b0b; }
+body { font-family: "CST Rectangular", sans-serif; color: #fff; -webkit-font-smoothing: antialiased; overflow: hidden; }
+
+/* LEGEND — CST Rectangular 14px, white on solid black, symbols left of text.
+   Fixed rows so the box never changes size; layers not in the shot are dimmed. */
+#legend { position: absolute; left: 32px; top: 32px; z-index: 2; background: #000; padding: 12px 16px 14px; font-size: 14px; line-height: 1.3; width: 300px; }
+#legend .hd { display: flex; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #333; }
+#legend .hd span:last-child { color: #fff; }
+#legend .it { display: flex; align-items: center; gap: 10px; margin-top: 7px; transition: opacity .6s; }
+#legend .it.off { opacity: .28; }
+#legend .sym { flex: 0 0 40px; height: 12px; display: flex; align-items: center; gap: 4px; }
+#legend .sq { width: 12px; height: 12px; }
+#legend .ramp { width: 40px; height: 10px; background: linear-gradient(90deg, #e2e896, #5cc458, #18783c); }
+#legend .line { width: 22px; border-top: 2px solid #7fb6e0; }
+#legend .outline { width: 12px; height: 12px; border: 1.5px solid #fff; }
+#legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* LABELS — CST Medium 18px, white on a black box at 30% opacity */
+.lab { font-family: "CST Medium", sans-serif; font-size: 18px; line-height: 1; white-space: nowrap; color: #fff; background: rgba(0,0,0,.3); padding: 5px 7px 4px; opacity: 0; transition: opacity .7s; pointer-events: none; }
+.lab.on { opacity: 1; }
+.lab.pt { margin-left: 14px; position: relative; }
+.lab.pt::before { content: ""; position: absolute; left: -13px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #000; }
+
+/* species icons, after the course reference: round picture, coloured ring, record count */
+.sp { position: relative; width: 0; height: 0; opacity: 0; transition: opacity .8s; pointer-events: none; }
+.sp.on { opacity: 1; }
+.sp .at { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.sp svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.sp .ic { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid; background: #222 center/cover; }
+.sp .n { position: absolute; font: 14px/1 "CST Medium", sans-serif; color: #fff; text-shadow: 0 0 3px #000; }
+.sp .lab { position: absolute; opacity: 1; transform: translateY(-50%); }
+
+/* map controls; H hides everything except map, legend and labels */
+body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events: none; }
+.maplibregl-ctrl-group { background: #000 !important; border-radius: 0 !important; box-shadow: none !important; }
+.maplibregl-ctrl-group button { width: 36px; height: 36px; }
+.maplibregl-ctrl-group button + button { border-top: 1px solid #333 !important; }
+.maplibregl-ctrl-icon { filter: invert(1); }
+.maplibregl-ctrl-scale { background: transparent !important; color: #fff !important; border-color: #fff !important; font: 12px "CST Rectangular", sans-serif !important; }
+.maplibregl-ctrl-attrib { background: rgba(0,0,0,.55) !important; color: #aaa !important; font: 11px "CST Rectangular", sans-serif !important; }
+.maplibregl-ctrl-attrib a { color: #ddd !important; }
+.maplibregl-ctrl-top-right { top: 74px; right: 22px; }
+#steps { position: absolute; right: 32px; top: 32px; z-index: 2; display: flex; align-items: center; background: #000; font-size: 14px; }
+#steps button { background: none; border: 0; color: #fff; font: 16px "CST Rectangular", sans-serif; padding: 8px 12px; cursor: pointer; }
+#steps button:hover { background: #222; }
+#steps .count { padding: 0 6px; min-width: 230px; text-align: center; }
+#steps .count b { font-weight: 400; color: #888; margin-right: 8px; }
+#note { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 3; background: #000; padding: 18px 22px; font-size: 14px; line-height: 1.5; max-width: 460px; display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="legend">
+  <div class="hd"><span>Legend</span><span id="lg-date"></span></div>
+  <div class="it" data-k="sat"><span class="sym"><i class="sq" style="background:linear-gradient(135deg,#333,#bbb)"></i></span><span>Sentinel-2 satellite image</span></div>
+  <div class="it" data-k="res"><span class="sym"><i class="sq" style="background:#2c5b82"></i></span><span>Kakhovka Reservoir before 2023</span></div>
+  <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Exposed reservoir bed</span></div>
+  <div class="it" data-k="veg"><span class="sym"><i class="ramp"></i></span><span>Vegetation, low to high (NDVI)</span></div>
+  <div class="it" data-k="river"><span class="sym"><i class="line"></i></span><span>Dnipro River</span></div>
+  <div class="it" data-k="rec"><span class="sym" id="lg-rec"></span><span id="lg-rec-t">Species records</span></div>
+</div>
+
+<div id="steps" class="ui">
+  <button type="button" id="prev" aria-label="Previous">‹</button>
+  <span class="count" id="count"></span>
+  <button type="button" id="next" aria-label="Next">›</button>
+  <button type="button" id="play" aria-label="Play">▶</button>
+</div>
+<div id="note"></div>
+
+<script>
+/* ======================= settings ======================= */
+const MAPBOX_TOKEN = '';          // empty: Esri World Imagery. Paste a Mapbox pk.… token to use Mapbox Satellite.
+const BASE_BRIGHTNESS = 0.55;     // online base, black and white; lower = darker
+const STEP_SECONDS = 8;           // autoplay interval
+const DRIFT = 0.12;               // slow push-in while a shot holds (zoom levels)
+
+/* ======================= places and frames ======================= */
+const LABELS = {
+  ukr: [31.2, 49.1, 'Ukraine'], dnipro: [35.13, 48.2, 'Dnipro River'], res: [34.05, 47.12, 'Kakhovka Reservoir'],
+  nik: [34.395, 47.567, 'Nikopol', 'pt'], ene: [34.655, 47.497, 'Enerhodar', 'pt'], zap: [35.19, 47.87, 'Zaporizhzhia', 'pt'],
+  dam: [33.371, 46.777, 'Kakhovka Dam', 'pt'], bed: [34.98, 47.535, 'Former reservoir bed'],
+  forest: [34.95, 47.555, 'Young willow and poplar'], kho: [35.085, 47.835, 'Khortytsia Island']
+};
+const COL = ['#4db8ff', '#ffb347', '#c792ff'];   // water, land, air
+// frames: [lon, lat, visible width in km]
+const F = {
+  ukraine: [31.6, 48.6, 1500], reservoir: [34.2, 47.3, 250], A: [34.75, 47.59, 80], dam: [33.39, 46.79, 24],
+  detail: [34.95, 47.555, 16], B: [34.82, 47.64, 112], khortytsia: [35.1, 47.83, 18], edge: [35.13, 47.71, 24]
+};
+// each shot: frame, date in the legend, layers, labels, records mode
+const STEPS = [
+  {name: 'Ukraine',                 f: 'ukraine',    date: '',                  on: ['river'],                     labels: ['ukr', 'dnipro']},
+  {name: 'The reservoir',           f: 'reservoir',  date: 'Before June 2023',  on: ['res', 'river'],              labels: ['res', 'zap', 'nik']},
+  {name: 'The Great Meadow, 2022',  f: 'A',          date: 'Summer 2022',       on: ['sat', 'river'],              labels: ['nik', 'ene'], sat: 2022},
+  {name: 'The dam is destroyed',    f: 'dam',        date: 'June 6, 2023',      on: ['res', 'river'],              labels: ['dam']},
+  {name: 'The water drains away',   f: 'A',          date: 'Summer 2023',       on: ['sat', 'bed'],                labels: ['bed'], sat: 2023},
+  {name: 'First plants, 2023',      f: 'A',          date: 'Summer 2023',       on: ['sat', 'bed', 'veg'],         labels: [], sat: 2023, veg: 2023},
+  {name: 'One year later',          f: 'A',          date: 'Summer 2024',       on: ['sat', 'bed', 'veg'],         labels: [], sat: 2024, veg: 2024},
+  {name: 'Three summers later',     f: 'A',          date: 'Summer 2026',       on: ['sat', 'bed', 'veg'],         labels: ['nik', 'ene'], sat: 2026, veg: 2026},
+  {name: 'Inside the forest',       f: 'detail',     date: 'Summer 2026',       on: ['sat', 'veg'],                labels: ['forest'], sat: 2026, veg: 2026},
+  {name: 'Where people record',     f: 'B',          date: '2004–2026',         on: ['sat', 'veg', 'rec'],         labels: ['zap', 'nik'], sat: 2026, veg: 2026, rec: 'all'},
+  {name: 'Khortytsia Island',       f: 'khortytsia', date: '2004–2026',         on: ['rec', 'river'],              labels: ['kho', 'zap'], rec: 'all'},
+  {name: 'Water, land and air',     f: 'B',          date: '2004–2026',         on: ['sat', 'veg', 'rec'],         labels: [], sat: 2026, veg: 2026, rec: 'layers'},
+  {name: 'Since the dam broke',     f: 'B',          date: 'Since June 6, 2023', on: ['sat', 'veg', 'rec'],        labels: [], sat: 2026, veg: 2026, rec: 'after'},
+  {name: 'At the forest edge',      f: 'edge',       date: 'Since June 6, 2023', on: ['sat', 'veg', 'rec'],        labels: [], sat: 2026, veg: 2026, rec: 'after', species: true},
+  {name: 'The whole reservoir',     f: 'reservoir',  date: '2004–2026',         on: ['res', 'river', 'rec'],       labels: ['res'], rec: 'layers'}
+];
+// most-recorded species within 1.5 km of the exposed bed since June 6, 2023 (dx, dy: icon offset in px)
+const SPECIES = [
+  {name: 'Prussian carp', n: 109, l: 0, img: 'carassius-gibelio', at: [35.17, 47.743], d: [70, -80]},
+  {name: 'Roach', n: 73, l: 0, img: 'rutilus-rutilus', at: [35.17, 47.743], d: [95, 0]},
+  {name: 'Common bream', n: 25, l: 0, img: 'abramis-brama', at: [35.166, 47.743], d: [70, 80]},
+  {name: 'Goldfish', n: 29, l: 0, img: 'carassius-auratus', at: [35.18, 47.735], d: [10, 145]},
+  {name: 'Tessellated water snake', n: 7, l: 1, img: 'natrix-tessellata', at: [35.11, 47.666], d: [-110, -70]},
+  {name: 'Marsh frog', n: 5, l: 0, img: 'pelophylax-ridibundus', at: [35.112, 47.666], d: [-130, 20]},
+  {name: 'Grey heron', n: 3, l: 2, img: 'ardea-cinerea', at: [35.107, 47.666], d: [-90, 105]},
+  {name: 'White-tailed eagle', n: 3, l: 2, img: 'haliaeetus-albicilla', at: [35.146, 47.78], d: [-120, -60]}
+];
+
+/* ======================= map ======================= */
+const base = MAPBOX_TOKEN
+  ? {tiles: [`https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${MAPBOX_TOKEN}`], tileSize: 512, attribution: '© Mapbox © Maxar'}
+  : {tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Base imagery: Esri, Maxar, Earthstar Geographics'};
+const zoomFor = ([lon, lat, km]) => Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) * innerWidth / (km * 1000));
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: {version: 8, sources: {base: {type: 'raster', maxzoom: 18, ...base}},
+          layers: [{id: 'base', type: 'raster', source: 'base', paint: {'raster-saturation': -1, 'raster-brightness-max': BASE_BRIGHTNESS, 'raster-contrast': 0.08}}]},
+  center: F.ukraine.slice(0, 2), zoom: zoomFor(F.ukraine), attributionControl: false, fadeDuration: 0
+});
+map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
+map.addControl(new maplibregl.ScaleControl({unit: 'metric', maxWidth: 140}), 'bottom-left');
+map.addControl(new maplibregl.AttributionControl({compact: true, customAttribution: 'Sentinel-2 © ESA Copernicus · iNaturalist · GBIF · © OpenStreetMap contributors'}), 'bottom-right');
+
+const YEARS = [2022, 2023, 2024, 2026], VEG = [2023, 2024, 2026];
+const T = {duration: 1400, delay: 0};
+
+map.on('load', async () => {
+  const geo = await (await fetch('data/geo.json')).json();
+  const recs = await (await fetch('data/records.geojson')).json();
+  const img = (id, url) => map.addSource(id, {type: 'image', url, coordinates: geo.aoi});
+
+  map.addSource('reservoir', {type: 'geojson', data: geo.reservoir});
+  map.addLayer({id: 'res', type: 'fill', source: 'reservoir', paint: {'fill-color': '#2c5b82', 'fill-opacity': 0, 'fill-opacity-transition': T}});
+  YEARS.forEach(y => { img('sat' + y, `img/sat_${y}.webp`); map.addLayer({id: 'sat' + y, type: 'raster', source: 'sat' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}}); });
+  VEG.forEach(y => { img('veg' + y, `img/veg_${y}.webp`); map.addLayer({id: 'veg' + y, type: 'raster', source: 'veg' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T}}); });
+  img('bedsrc', 'img/bed_outline.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
+  map.addSource('dnipro', {type: 'geojson', data: geo.dnipro});
+  map.addLayer({id: 'river', type: 'line', source: 'dnipro', layout: {'line-join': 'round'}, paint: {'line-color': '#7fb6e0', 'line-width': 2, 'line-opacity': 0, 'line-opacity-transition': T}});
+  map.addSource('records', {type: 'geojson', data: recs});
+  map.addLayer({id: 'rec', type: 'circle', source: 'records', paint: {
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 9, 2.4, 12, 4],
+    'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-opacity-transition': T,
+    'circle-stroke-color': '#000', 'circle-stroke-width': .4, 'circle-stroke-opacity': 0, 'circle-stroke-opacity-transition': T}});
+
+  // labels
+  for (const k in LABELS) {
+    const [lon, lat, text, kind] = LABELS[k], el = document.createElement('div');
+    el.className = 'lab' + (kind === 'pt' ? ' pt' : ''); el.textContent = text; LABELS[k].el = el;
+    new maplibregl.Marker({element: el, anchor: kind === 'pt' ? 'left' : 'center'}).setLngLat([lon, lat]).addTo(map);
+  }
+  // species icons
+  SPECIES.forEach(s => {
+    const el = document.createElement('div'), [dx, dy] = s.d, c = COL[s.l];
+    el.className = 'sp';
+    el.innerHTML = `<svg width="1" height="1"><line x1="0" y1="0" x2="${dx}" y2="${dy}" stroke="#fff" stroke-width="1"/></svg><i class="at"></i>
+      <i class="ic" style="left:${dx}px;top:${dy}px;border-color:${c};background-image:url(img/species/${s.img}.jpg)"></i>
+      <span class="n" style="left:${dx + 16}px;top:${dy - 28}px">${s.n}</span>
+      <span class="lab" style="left:${dx + 30}px;top:${dy}px">${s.name}</span>`;
+    s.el = el; new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(s.at).addTo(map);
+  });
+  go(0, true);
+});
+
+/* ======================= shots ======================= */
+let step = 0, drifting = false;
+const set = (id, p, v) => map.getLayer(id) && map.setPaintProperty(id, p, v);
+function records(mode) {
+  if (!map.getLayer('rec')) return;
+  set('rec', 'circle-color', mode === 'all' ? '#ffffff' : ['match', ['get', 'l'], 0, COL[0], 1, COL[1], COL[2]]);
+  map.setFilter('rec', mode === 'after' ? ['==', ['get', 'a'], 1] : null);
+  const leg = document.getElementById('lg-rec');
+  leg.innerHTML = mode === 'all' || !mode ? '<i class="dot" style="background:#fff"></i>' : COL.map(c => `<i class="dot" style="background:${c}"></i>`).join('');
+  document.getElementById('lg-rec-t').textContent = mode === 'all' || !mode ? 'Species records' : 'Species records: water, land, air';
+}
+function go(k, instant) {
+  step = (k + STEPS.length) % STEPS.length;
+  const s = STEPS[step], on = l => s.on.includes(l);
+  YEARS.forEach(y => set('sat' + y, 'raster-opacity', on('sat') && s.sat === y ? 1 : 0));
+  VEG.forEach(y => set('veg' + y, 'raster-opacity', on('veg') && s.veg === y ? 1 : 0));
+  set('bed', 'raster-opacity', on('bed') ? .9 : 0);
+  set('res', 'fill-opacity', on('res') ? .75 : 0);
+  set('river', 'line-opacity', on('river') ? .9 : 0);
+  set('rec', 'circle-opacity', on('rec') ? .9 : 0); set('rec', 'circle-stroke-opacity', on('rec') ? .6 : 0);
+  if (s.rec) records(s.rec); else records(null);
+  for (const k in LABELS) LABELS[k].el && LABELS[k].el.classList.toggle('on', s.labels.includes(k));
+  SPECIES.forEach(sp => sp.el && sp.el.classList.toggle('on', !!s.species));
+  document.querySelectorAll('#legend .it').forEach(it => it.classList.toggle('off', !on(it.dataset.k)));
+  document.getElementById('lg-date').textContent = s.date;
+  document.getElementById('count').innerHTML = `<b>${String(step + 1).padStart(2, '0')} / ${STEPS.length}</b>${s.name}`;
+  const fr = F[s.f], opts = {center: fr.slice(0, 2), zoom: zoomFor(fr), bearing: 0, pitch: 0};
+  drifting = false; map.stop();
+  if (instant) { map.jumpTo(opts); drift(); return; }
+  // same frame as before (a change in time, not place): the camera stays put
+  const c = map.getCenter(), same = Math.abs(c.lng - opts.center[0]) < .02 && Math.abs(c.lat - opts.center[1]) < .02 && Math.abs(map.getZoom() - opts.zoom) < DRIFT + .05;
+  if (same) { drift(); return; }
+  map.flyTo({...opts, speed: .5, curve: 1.35, essential: true});
+  map.once('moveend', () => drift());
+}
+function drift() {   // a slow push-in while the shot holds
+  drifting = true;
+  map.easeTo({zoom: map.getZoom() + DRIFT * .5, duration: STEP_SECONDS * 1000, easing: t => t, essential: true});
+}
+document.getElementById('next').onclick = () => { stop(); go(step + 1); };
+document.getElementById('prev').onclick = () => { stop(); go(step - 1); };
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stop(); go(step + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); go(step - 1); }
+  if (e.key.toLowerCase() === 'h') document.body.classList.toggle('rec');
+  if (e.key.toLowerCase() === 'p') toggle();
+});
+let timer = 0;
+function toggle() { if (timer) stop(); else { document.getElementById('play').textContent = '❚❚'; go(step + 1); timer = setInterval(() => go(step + 1), STEP_SECONDS * 1000); } }
+function stop() { clearInterval(timer); timer = 0; document.getElementById('play').textContent = '▶'; }
+document.getElementById('play').onclick = toggle;
+
+if (location.protocol === 'file:') {
+  const n = document.getElementById('note'); n.style.display = 'block';
+  n.innerHTML = 'Open this page through a local server so the map can load its layers:<br><br>1. Open Terminal in this folder<br>2. Run <b>python3 -m http.server 8000</b><br>3. Go to <b>http://localhost:8000</b>';
+}
+</script>
+</body>
+</html>
