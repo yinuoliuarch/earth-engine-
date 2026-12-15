@@ -80,7 +80,7 @@ body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events:
 <script>
 /* ======================= settings ======================= */
 const MAPBOX_TOKEN = '';          // empty: Esri World Imagery. Paste a Mapbox pk.… token to use Mapbox Satellite.
-const BASE_BRIGHTNESS = 0.55;     // online base, black and white; lower = darker
+const BASE_BRIGHTNESS = 0.75;     // online base, black and white; lower = darker
 const STEP_SECONDS = 8;           // autoplay interval
 const DRIFT = 0.12;               // slow push-in while a shot holds on the online base only
 
@@ -97,17 +97,17 @@ const FIT = {AOI: 0};   // fits our satellite image whole
 // one shot per sentence of the abstract (subtitles are added in After Effects)
 const STEPS = [
   {name: 'Exposed floor',      f: 'AOI',   date: 'Summer 2023',          on: ['sat', 'bed'],                 labels: ['nik', 'ene'], sat: 2023},
-  {name: 'Tree cover 2024',    f: 'AOI',   date: 'Summer 2024',          on: ['sat', 'bed', 'veg'],          labels: [], sat: 2024, veg: 2024},
-  {name: 'Tree cover 2025',    f: 'AOI',   date: 'Summer 2025',          on: ['sat', 'bed', 'veg'],          labels: [], sat: 2025, veg: 2025},
-  {name: 'Tree cover 2026',    f: 'AOI',   date: 'Summer 2026',          on: ['sat', 'bed', 'veg'],          labels: ['nik', 'ene'], sat: 2026, veg: 2026},
+  {name: 'Tree cover 2024',    f: 'AOI',   date: 'Summer 2024',          on: ['bed', 'veg'],          labels: [], veg: 2024},
+  {name: 'Tree cover 2025',    f: 'AOI',   date: 'Summer 2025',          on: ['bed', 'veg'],          labels: [], veg: 2025},
+  {name: 'Tree cover 2026',    f: 'AOI',   date: 'Summer 2026',          on: ['bed', 'veg'],          labels: ['nik', 'ene'], veg: 2026},
   {name: 'Records before',     f: 'AOI',   date: 'Before June 6, 2023',  on: ['sat', 'rec'],                 labels: [], sat: 2022, rec: 'before'},
-  {name: 'Species over time',  f: 'AOI',   date: '2019–2026',            on: ['rec'],                        labels: [], sat: 2022, lanes: true},
-  {name: 'Records after',      f: 'AOI',   date: 'Since June 6, 2023',   on: ['sat', 'veg', 'rec'],          labels: [], sat: 2026, veg: 2026, rec: 'after', names: true},
-  {name: 'On the floor',       f: 'AOI',   date: 'Since June 6, 2023',   on: ['sat', 'veg', 'bed', 'rec'],   labels: ['floor'], sat: 2026, veg: 2026, rec: 'floor'},
-  {name: 'Within 1 km',        f: 'AOI',   date: 'Since June 6, 2023',   on: ['sat', 'veg', 'bed', 'rec', 'seen'], labels: [], sat: 2026, veg: 2026, rec: 'after'},
-  {name: 'Two banks',          f: 'banks', date: '2019–2026',            on: ['sat', 'veg', 'rec', 'occ'],   labels: ['nik', 'ene', 'occ'], sat: 2026, veg: 2026, rec: 'recent'},
+  {name: 'Species over time',  f: 'AOI',   date: '2019–2026',            on: ['rec'],                        labels: [], lanes: true},
+  {name: 'Records after',      f: 'AOI',   date: 'Since June 6, 2023',   on: ['veg', 'rec'],          labels: [], veg: 2026, rec: 'after', names: true},
+  {name: 'On the floor',       f: 'AOI',   date: 'Since June 6, 2023',   on: ['veg', 'bed', 'rec'],   labels: ['floor'], veg: 2026, rec: 'floor'},
+  {name: 'Within 1 km',        f: 'AOI',   date: 'Since June 6, 2023',   on: ['veg', 'bed', 'rec', 'seen'], labels: [], veg: 2026, rec: 'after'},
+  {name: 'Two banks',          f: 'banks', date: '2019–2026',            on: ['veg', 'rec', 'occ'],   labels: ['nik', 'ene', 'occ'], veg: 2026, rec: 'recent'},
   {name: 'Where people go in', f: 'video', date: '2023',                 on: ['vid'],                        labels: ['mar'], video: true},
-  {name: 'Beyond reach',       f: 'AOI',   date: 'Summer 2026',          on: ['sat', 'veg', 'bed', 'seen'],  labels: [], sat: 2026, veg: 2026}
+  {name: 'Beyond reach',       f: 'AOI',   date: 'Summer 2026',          on: ['veg', 'bed', 'seen'],  labels: [], veg: 2026}
 ];
 
 /* ======================= map ======================= */
@@ -280,6 +280,9 @@ function go(k, instant) {
   for (const k in LABELS) LABELS[k].el && LABELS[k].el.classList.toggle('on', s.labels.includes(k));
   document.querySelectorAll('#legend .it').forEach(it => it.classList.toggle('off', !on(it.dataset.k)));
   document.getElementById('lg-date').textContent = s.date;
+  document.querySelector('#legend [data-k="sat"]').classList.remove('off');
+  document.querySelector('#legend [data-k="sat"] span:last-child').textContent =
+    mode === 'map' ? 'Street map (OpenStreetMap)' : on('sat') ? `Sentinel-2, summer ${s.sat}` : 'Satellite image (Esri World Imagery)';
   // the timeline: dots leave the map, and come back
   if (s.lanes && !p.lanes && EXTRA) lanes(1); else if (!s.lanes && p.lanes) lanes(-1);
   // camera
