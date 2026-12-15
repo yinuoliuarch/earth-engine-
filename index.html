@@ -66,7 +66,7 @@ body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events:
 <div id="legend">
   <div class="hd"><span>Legend</span><span id="lg-date"></span></div>
   <div class="it" data-k="sat"><span class="sym"><i class="sq" style="background:linear-gradient(135deg,#333,#bbb)"></i></span><span>Sentinel-2 satellite image</span></div>
-  <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Former reservoir floor, 883 km²</span></div>
+  <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Former reservoir floor</span></div>
   <div class="it" data-k="veg"><span class="sym"><i class="ramp"></i></span><span>Vegetation, low to high (NDVI)</span></div>
   <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#00b4c8"></i></span><span>Records: fish</span></div>
   <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#8c96ff"></i></span><span>Records: other water life</span></div>
@@ -115,9 +115,9 @@ const STEPS = [
   {name: 'Tree cover',         f: 'AOI',   date: 'Summer 2024',          on: ['bed', 'veg'],                 labels: ['nik', 'ene'], veg: 2024,
    seq: [{veg: 2025, date: 'Summer 2025'}, {veg: 2026, date: 'Summer 2026'}]},
   // 2. who records: the dots leave the map, the same records rearranged
-  {name: 'Records before',     f: 'all',   date: 'Before June 6, 2023',  on: ['esri', 'rec', 'aoi'],         labels: ['nik', 'ene', 'zap', 'aoi'], rec: 'before'},
+  {name: 'Records before',     f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'rec', 'aoi'],          labels: ['nik', 'ene', 'zap', 'aoi'], sat: 2022, rec: 'before'},
   {name: 'Three planes',       f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'bed', 'rec', 'layers', 'aoi'], labels: [], sat: 2022, dots: 'axo'},
-  {name: 'Three planes, after', f: 'all',  date: 'Since June 6, 2023',   on: ['sat', 'veg', 'bed', 'rec', 'layers', 'aoi'], labels: [], sat: 2026, veg: 2026, dots: 'axoghost'},
+  {name: 'Three planes, after', f: 'all',  date: 'Since June 6, 2023',   on: ['veg', 'bed', 'rec', 'layers', 'aoi'], labels: [], veg: 2026, dots: 'axoghost'},
   {name: 'Every day recorded', f: 'all',   date: '2004–2026',            on: ['rec'],                        labels: [], dots: 'calghost'},
   // 3. what they recorded
   {name: 'Share of records',   f: 'AOI',   date: '2019–2026',            on: ['rec', 'share'],               labels: [], dots: 'share'},
@@ -153,20 +153,25 @@ map.addControl(new maplibregl.AttributionControl({compact: true, customAttributi
 
 const YEARS = [2022, 2023, 2024, 2025, 2026], VEG = [2024, 2025, 2026];
 const T = {duration: 1400, delay: 0};
-let AOI_C = [], RECS = null, EXTRA = null;
+let AOI_C = [], RECS = null, EXTRA = null, WIDE = null;
 
 map.on('load', async () => {
   const geo = await (await fetch('data/geo.json')).json(); AOI_C = geo.aoi;
   RECS = await (await fetch('data/records.geojson')).json();
   EXTRA = await (await fetch('data/extra.json')).json();
+  WIDE = (await (await fetch('data/wide.json')).json()).wide;   // the whole former reservoir, exported from GEE at 60 m
+  const wimg = (id, url) => map.addSource(id, {type: 'image', url, coordinates: WIDE});
   const img = (id, url) => map.addSource(id, {type: 'image', url, coordinates: geo.aoi});
 
+  // whole-reservoir layers sit under the study-area ones, so nothing stops at the study area's edge
+  wimg('wgreysrc', 'img/wide_grey_2022.webp'); map.addLayer({id: 'wgrey2022', type: 'raster', source: 'wgreysrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}});
   YEARS.forEach(y => { img('sat' + y, `img/sat_${y}.webp`); map.addLayer({id: 'sat' + y, type: 'raster', source: 'sat' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}}); });
   map.addLayer({id: 'roads', type: 'raster', source: 'roads', paint: {'raster-opacity': .55, 'raster-saturation': -1}});
+  wimg('wvegsrc', 'img/wide_veg_2026.webp'); map.addLayer({id: 'wveg2026', type: 'raster', source: 'wvegsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   VEG.forEach(y => { img('veg' + y, `img/veg_${y}.webp`); map.addLayer({id: 'veg' + y, type: 'raster', source: 'veg' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T}}); });
   img('occsrc', 'img/occupied.webp'); map.addLayer({id: 'occ', type: 'raster', source: 'occsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('seensrc', 'img/seen_1km.webp'); map.addLayer({id: 'seen', type: 'raster', source: 'seensrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
-  img('bedsrc', 'img/bed_outline.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
+  wimg('bedsrc', 'img/wide_bed.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   map.addSource('shore', {type: 'geojson', data: geo.shore});
   map.addLayer({id: 'shore', type: 'line', source: 'shore', paint: {'line-color': '#e6e6e6', 'line-width': 1.2, 'line-dasharray': [3, 2.5], 'line-opacity': 0, 'line-opacity-transition': T}});
   map.addSource('dnipro', {type: 'geojson', data: geo.dnipro});
@@ -275,9 +280,8 @@ function initDots(geo) {
   });
   lines(geo.shore, 'rgba(230,230,230,.75)', [3, 3]); lines(geo.dnipro, '#7fb6e0', null);
   CORN = geo.aoi.map(p => ({ll: p, m: toM(p[0], p[1])}));   // top-left, top-right, bottom-right, bottom-left
-  [2022, 2023, 2026].forEach(y => { IMG['sat' + y] = new Image(); IMG['sat' + y].src = `img/sat_${y}.webp`; });
-  IMG.veg2026 = new Image(); IMG.veg2026.src = 'img/veg_2026.webp';
-  IMG.bed = new Image(); IMG.bed.src = 'img/bed_outline.webp';
+  const WC = WIDE.map(p => ({ll: p, m: toM(p[0], p[1])}));
+  [['wgrey2022', 'wide_grey_2022'], ['wveg2026', 'wide_veg_2026'], ['wbed', 'wide_bed']].forEach(([id, f]) => { IMG[id] = new Image(); IMG[id].src = `img/${f}.webp`; IMG[id].corn = WC; });
 }
 
 /* ---------- positions ---------- */
@@ -412,17 +416,20 @@ function label(text, x, y, align) {   // CST Medium 18px, white on black at 30%
   dx.fillStyle = '#fff'; dx.textAlign = 'left'; dx.fillText(text, bx + 7, y + 1);
 }
 const BGOF = st => st === 'map' ? 0 : BG;
-function planeImgs(s) { if (!s || !s.dots || !(s.dots in GEO_STATE)) return []; const l = ['sat' + s.sat]; if (s.veg) l.push('veg' + s.veg); if (s.on.includes('bed')) l.push('bed'); return l; }
+function planeImgs(s) {   // the whole reservoir on the land plane: 2022 photograph before, 2026 vegetation after, the floor outlined
+  if (!s || !s.dots || !(s.dots in GEO_STATE)) return [];
+  const l = []; if (s.sat === 2022) l.push('wgrey2022'); if (s.veg === 2026) l.push('wveg2026'); if (s.on.includes('bed')) l.push('wbed'); return l;
+}
 function drawPlanes(k, alpha, imgs, f) {
   if (alpha < .01 || k < .01 && !imgs.length) return;
   const dpr = devicePixelRatio || 1;
   // satellite and vegetation on the land plane, with the same projection as the dots
   imgs.forEach(([id, a]) => {
     const im = IMG[id]; if (!im || !im.complete || !im.naturalWidth || a < .01) return;
-    const p0 = geoPt(CORN[0].ll, CORN[0].m, 1, k, f), p1 = geoPt(CORN[1].ll, CORN[1].m, 1, k, f), p3 = geoPt(CORN[3].ll, CORN[3].m, 1, k, f);
+    const C = im.corn || CORN, p0 = geoPt(C[0].ll, C[0].m, 1, k, f), p1 = geoPt(C[1].ll, C[1].m, 1, k, f), p3 = geoPt(C[3].ll, C[3].m, 1, k, f);
     const w = im.naturalWidth, h = im.naturalHeight;
     dx.setTransform(dpr * (p1[0] - p0[0]) / w, dpr * (p1[1] - p0[1]) / w, dpr * (p3[0] - p0[0]) / h, dpr * (p3[1] - p0[1]) / h, dpr * p0[0], dpr * p0[1]);
-    dx.globalAlpha = a * k * (id === 'bed' ? 1 : .9); dx.drawImage(im, 0, 0); if (id === 'bed') dx.drawImage(im, 0, 0);   // twice, so the thin outline reads when squashed
+    dx.globalAlpha = a * k * (id === 'wbed' ? 1 : id === 'wgrey2022' ? .55 : .85); dx.drawImage(im, 0, 0); if (id === 'wbed') dx.drawImage(im, 0, 0);   // twice, so the thin outline reads when squashed
     dx.setTransform(dpr, 0, 0, dpr, 0, 0);
   });
   if (k < .01) return;
@@ -529,6 +536,8 @@ function go(k, instant) {
   const s = STEPS[step], p = STEPS[prevStep] || {}, on = l => s.on.includes(l);
   YEARS.forEach(y => set('sat' + y, 'raster-opacity', on('sat') && s.sat === y ? 1 : 0));
   VEG.forEach(y => set('veg' + y, 'raster-opacity', on('veg') && s.veg === y ? 1 : 0));
+  set('wgrey2022', 'raster-opacity', on('sat') && s.sat === 2022 ? 1 : 0);
+  set('wveg2026', 'raster-opacity', on('veg') && s.veg === 2026 ? 1 : 0);
   set('bed', 'raster-opacity', on('bed') ? .9 : 0);
   set('seen', 'raster-opacity', on('seen') ? 1 : 0);
   set('occ', 'raster-opacity', on('occ') ? 1 : 0);
@@ -574,7 +583,7 @@ function go(k, instant) {
 let seqTimers = [];
 function applySeq(s, q) {
   if (STEPS[step] !== s) return;
-  if (q.veg) VEG.forEach(y => set('veg' + y, 'raster-opacity', y === q.veg ? 1 : 0));
+  if (q.veg) { VEG.forEach(y => set('veg' + y, 'raster-opacity', y === q.veg ? 1 : 0)); set('wveg2026', 'raster-opacity', q.veg === 2026 ? 1 : 0); }
   if (q.year) map.setFilter('rec', ['==', ['get', 'y'], q.year]);
   document.getElementById('lg-date').textContent = q.date;
   for (const k in q.text || {}) LABELS[k].el.textContent = q.text[k];
