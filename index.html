@@ -95,6 +95,7 @@ const F = {banks: [34.53, 47.53, 32], video: [33.93, 47.557, 5.5]};
 const PAD = {left: 364, right: 40, top: 40, bottom: 40};
 const FIT = {AOI: 0};
 const AOI_CENTER = [34.752, 47.59], AOI_KM = [68.63, 43.77];   // study area: centre and size
+const ALL = [33.15, 46.66, 35.5, 47.92];   // the whole former reservoir, where the species records are
 
 // one shot per sentence of the abstract (subtitles are added in After Effects)
 const STEPS = [
@@ -149,6 +150,10 @@ map.on('load', async () => {
   img('occsrc', 'img/occupied.webp'); map.addLayer({id: 'occ', type: 'raster', source: 'occsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('seensrc', 'img/seen_1km.webp'); map.addLayer({id: 'seen', type: 'raster', source: 'seensrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('bedsrc', 'img/bed_outline.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
+  map.addSource('shore', {type: 'geojson', data: geo.shore});
+  map.addLayer({id: 'shore', type: 'line', source: 'shore', paint: {'line-color': '#e6e6e6', 'line-width': 1.2, 'line-dasharray': [3, 2.5], 'line-opacity': 0, 'line-opacity-transition': T}});
+  map.addSource('dnipro', {type: 'geojson', data: geo.dnipro});
+  map.addLayer({id: 'river', type: 'line', source: 'dnipro', layout: {'line-join': 'round'}, paint: {'line-color': '#7fb6e0', 'line-width': 1.6, 'line-opacity': 0, 'line-opacity-transition': T}});
   map.addSource('records', {type: 'geojson', data: RECS});
   map.addLayer({id: 'rec', type: 'circle', source: 'records', paint: {
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 9, 2.6, 12, 4.5],
@@ -159,11 +164,11 @@ map.on('load', async () => {
     'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.6, 'circle-stroke-opacity': 0, 'circle-stroke-opacity-transition': T}});
   // water, land and air: three stacked planes of small blocks, raised when the map tilts
   const sq = (lon, lat, m) => { const dy = m / 222640, dx = dy / Math.cos(lat * Math.PI / 180); return [[[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]]]; };
-  const inStudy = c => c[0] > 34.29 && c[0] < 35.22 && c[1] > 47.39 && c[1] < 47.79;
-  map.addSource('rec3d', {type: 'geojson', data: {type: 'FeatureCollection', features: RECS.features.filter(f => inStudy(f.geometry.coordinates)).map(f =>
-    ({type: 'Feature', properties: f.properties, geometry: {type: 'Polygon', coordinates: sq(f.geometry.coordinates[0], f.geometry.coordinates[1], 260)}}))}});
+  const inAll = c => c[0] > ALL[0] && c[0] < ALL[2] && c[1] > ALL[1] && c[1] < ALL[3];
+  map.addSource('rec3d', {type: 'geojson', data: {type: 'FeatureCollection', features: RECS.features.filter(f => inAll(f.geometry.coordinates)).map(f =>
+    ({type: 'Feature', properties: f.properties, geometry: {type: 'Polygon', coordinates: sq(f.geometry.coordinates[0], f.geometry.coordinates[1], 600)}}))}});
   // a thin frame around the study area on each plane
-  const lons = AOI_C.map(c => c[0]), lats = AOI_C.map(c => c[1]), w0 = Math.min(...lons), w1 = Math.max(...lons), s0 = Math.min(...lats), s1 = Math.max(...lats), e = .004;
+  const [w0, s0, w1, s1] = ALL, e = .012;
   const strip = (a, b, c, d) => ({type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [[[a, b], [c, b], [c, d], [a, d], [a, b]]]}});
   map.addSource('frame3d', {type: 'geojson', data: {type: 'FeatureCollection', features: [strip(w0, s0, w1, s0 + e), strip(w0, s1 - e, w1, s1), strip(w0, s0, w0 + e * 1.5, s1), strip(w1 - e * 1.5, s0, w1, s1)]}});
   [0, 1, 2].forEach(l => {
@@ -294,26 +299,27 @@ function go(k, instant) {
   set('bed', 'raster-opacity', on('bed') ? .9 : 0);
   set('seen', 'raster-opacity', on('seen') ? 1 : 0);
   set('occ', 'raster-opacity', on('occ') ? 1 : 0);
+  set('shore', 'line-opacity', s.rec3d ? .8 : 0); set('river', 'line-opacity', s.rec3d ? .9 : 0);
   const recOn = on('rec') && !s.lanes && !s.rec3d;
   set('rec', 'circle-opacity', recOn ? (s.rec === 'floor' ? .45 : .9) : 0); set('rec', 'circle-stroke-opacity', recOn ? .6 : 0);
   set('floorring', 'circle-stroke-opacity', s.rec === 'floor' ? 1 : 0);
   set('vid', 'circle-opacity', on('vid') ? 1 : 0); set('vid', 'circle-stroke-opacity', on('vid') ? 1 : 0);
   records(s.rec);
-  const LIFT = [400, 6000, 11600];   // metres: water just above the ground, land in the middle, air on top
+  const LIFT = [600, 14000, 27400];   // metres: water just above the ground, land in the middle, air on top
   [0, 1, 2].forEach(l => {
     const up = !!s.rec3d;
     if (s.rec3d) map.setFilter('rec3d' + l, ['all', ['==', ['get', 'l'], l], ['==', ['get', 'a'], s.rec3d === 'after' ? 1 : 0]]);
     set('rec3d' + l, 'fill-extrusion-opacity', up ? .95 : 0);
-    set('rec3d' + l, 'fill-extrusion-base', up ? LIFT[l] : 0); set('rec3d' + l, 'fill-extrusion-height', up ? LIFT[l] + 260 : 200);
+    set('rec3d' + l, 'fill-extrusion-base', up ? LIFT[l] : 0); set('rec3d' + l, 'fill-extrusion-height', up ? LIFT[l] + 600 : 400);
     set('frame3d' + l, 'fill-extrusion-opacity', up ? .55 : 0);
-    set('frame3d' + l, 'fill-extrusion-base', up ? LIFT[l] : 0); set('frame3d' + l, 'fill-extrusion-height', up ? LIFT[l] + 60 : 40);
+    set('frame3d' + l, 'fill-extrusion-base', up ? LIFT[l] : 0); set('frame3d' + l, 'fill-extrusion-height', up ? LIFT[l] + 150 : 100);
   });
   for (const k in LABELS) LABELS[k].el && LABELS[k].el.classList.toggle('on', s.labels.includes(k));
   document.querySelectorAll('#legend .it').forEach(it => it.classList.toggle('off', !(on(it.dataset.k) || (it.dataset.k === 'layers' && s.rec3d))));
   document.getElementById('lg-date').textContent = s.date;
   document.querySelector('#legend [data-k="sat"]').classList.remove('off');
   document.querySelector('#legend [data-k="sat"] span:last-child').textContent =
-    mode === 'map' ? 'Street map (OpenStreetMap)' : on('sat') ? `Sentinel-2, summer ${s.sat}` : 'Satellite image (Esri World Imagery)';
+    mode === 'map' ? 'Street map (OpenStreetMap)' : on('sat') ? `Sentinel-2, summer ${s.sat}` : 'Satellite image (Esri)';
   // the timeline: dots leave the map, and come back
   if (s.lanes && !p.lanes && EXTRA) lanes(1); else if (!s.lanes && p.lanes) lanes(-1);
   // camera
@@ -322,7 +328,8 @@ function go(k, instant) {
     // fill the whole screen with the study area, so its edges (where our layers stop) stay just outside the frame
     const km = Math.min(AOI_KM[0] * .96, AOI_KM[1] * .96 * innerWidth / innerHeight);
     const z = Math.log2(78271.517 * Math.cos(AOI_CENTER[1] * Math.PI / 180) * innerWidth / (km * 1000));
-    opts = s.tilt ? {center: [AOI_CENTER[0], AOI_CENTER[1] - .05], zoom: z - .55, bearing: -28, pitch: 58} : {center: AOI_CENTER, zoom: z, bearing: 0, pitch: 0};
+    const zAll = Math.log2(78271.517 * Math.cos(47.3 * Math.PI / 180) * innerWidth / (200 * 1000));
+    opts = s.tilt ? {center: [34.32, 47.2], zoom: zAll, bearing: -32, pitch: 60} : {center: AOI_CENTER, zoom: z, bearing: 0, pitch: 0};
   } else { const fr = F[s.f]; opts = {center: fr.slice(0, 2), zoom: zoomFor(fr), bearing: 0, pitch: 0}; }
   const hold = !(s.f in FIT);
   // names appear once the camera has arrived
