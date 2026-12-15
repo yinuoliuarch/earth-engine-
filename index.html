@@ -153,15 +153,17 @@ map.addControl(new maplibregl.AttributionControl({compact: true, customAttributi
 
 const YEARS = [2022, 2023, 2024, 2025, 2026], VEG = [2024, 2025, 2026];
 const T = {duration: 1400, delay: 0};
-let AOI_C = [], RECS = null, EXTRA = null, WIDE = null;
+let AOI_C = [], RECS = null, EXTRA = null, WIDE = null, FLOOR = null;
 
 map.on('load', async () => {
   const geo = await (await fetch('data/geo.json')).json(); AOI_C = geo.aoi;
   RECS = await (await fetch('data/records.geojson')).json();
   EXTRA = await (await fetch('data/extra.json')).json();
-  WIDE = (await (await fetch('data/wide.json')).json()).wide;   // the whole former reservoir, exported from GEE at 60 m
+  const WJ = await (await fetch('data/wide.json')).json();
+  WIDE = WJ.wide; FLOOR = WJ.floor;   // the whole former reservoir (GEE, 60 m) and the floor as a smoothed line
+  // every raster has been warped onto a Web Mercator grid, so these corners place it exactly
   const wimg = (id, url) => map.addSource(id, {type: 'image', url, coordinates: WIDE});
-  const img = (id, url) => map.addSource(id, {type: 'image', url, coordinates: geo.aoi});
+  const img = (id, url) => map.addSource(id, {type: 'image', url, coordinates: WJ.imgAoi});
 
   // whole-reservoir layers sit under the study-area ones, so nothing stops at the study area's edge
   wimg('wgreysrc', 'img/wide_grey_2022.webp'); map.addLayer({id: 'wgrey2022', type: 'raster', source: 'wgreysrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T, 'raster-fade-duration': 0}});
@@ -171,7 +173,8 @@ map.on('load', async () => {
   VEG.forEach(y => { img('veg' + y, `img/veg_${y}.webp`); map.addLayer({id: 'veg' + y, type: 'raster', source: 'veg' + y, paint: {'raster-opacity': 0, 'raster-opacity-transition': T}}); });
   img('occsrc', 'img/occupied.webp'); map.addLayer({id: 'occ', type: 'raster', source: 'occsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
   img('seensrc', 'img/seen_1km.webp'); map.addLayer({id: 'seen', type: 'raster', source: 'seensrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
-  wimg('bedsrc', 'img/wide_bed.webp'); map.addLayer({id: 'bed', type: 'raster', source: 'bedsrc', paint: {'raster-opacity': 0, 'raster-opacity-transition': T}});
+  map.addSource('floor', {type: 'geojson', data: FLOOR});
+  map.addLayer({id: 'bed', type: 'line', source: 'floor', layout: {'line-join': 'round'}, paint: {'line-color': '#fff', 'line-width': 1.5, 'line-opacity': 0, 'line-opacity-transition': T}});
   map.addSource('shore', {type: 'geojson', data: geo.shore});
   map.addLayer({id: 'shore', type: 'line', source: 'shore', paint: {'line-color': '#e6e6e6', 'line-width': 1.2, 'line-dasharray': [3, 2.5], 'line-opacity': 0, 'line-opacity-transition': T}});
   map.addSource('dnipro', {type: 'geojson', data: geo.dnipro});
@@ -256,7 +259,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 let N = 0, LON, LAT, X, Y, G, AF, YR, DY, MO, SRC, INA, DEL, JX, JY, ORDER, MX, MY;
 let fx, fy, fa, cx, cy, ca, tx, ty, ta;
-let LINES = [], CORN = [], IMG = {};
+let LINES = [], CORN = [], IMG = {}, FLOORL = [];
 let cur = 'map', prv = 'map', curS = {}, prvS = {}, t0 = 0, dur = 1, loop = 0, theta = -0.35, lastNow = 0;
 
 function initDots(geo) {
@@ -281,7 +284,8 @@ function initDots(geo) {
   lines(geo.shore, 'rgba(230,230,230,.75)', [3, 3]); lines(geo.dnipro, '#7fb6e0', null);
   CORN = geo.aoi.map(p => ({ll: p, m: toM(p[0], p[1])}));   // top-left, top-right, bottom-right, bottom-left
   const WC = WIDE.map(p => ({ll: p, m: toM(p[0], p[1])}));
-  [['wgrey2022', 'wide_grey_2022'], ['wveg2026', 'wide_veg_2026'], ['wbed', 'wide_bed']].forEach(([id, f]) => { IMG[id] = new Image(); IMG[id].src = `img/${f}.webp`; IMG[id].corn = WC; });
+  FLOORL = FLOOR.geometry.coordinates.map(l => ({ll: l, m: l.map(p => toM(p[0], p[1]))}));
+  [['wgrey2022', 'wide_grey_2022'], ['wveg2026', 'wide_veg_2026']].forEach(([id, f]) => { IMG[id] = new Image(); IMG[id].src = `img/${f}.webp`; IMG[id].corn = WC; });
 }
 
 /* ---------- positions ---------- */
@@ -429,8 +433,14 @@ function drawPlanes(k, alpha, imgs, f) {
     const C = im.corn || CORN, p0 = geoPt(C[0].ll, C[0].m, 1, k, f), p1 = geoPt(C[1].ll, C[1].m, 1, k, f), p3 = geoPt(C[3].ll, C[3].m, 1, k, f);
     const w = im.naturalWidth, h = im.naturalHeight;
     dx.setTransform(dpr * (p1[0] - p0[0]) / w, dpr * (p1[1] - p0[1]) / w, dpr * (p3[0] - p0[0]) / h, dpr * (p3[1] - p0[1]) / h, dpr * p0[0], dpr * p0[1]);
-    dx.globalAlpha = a * k * (id === 'wbed' ? 1 : id === 'wgrey2022' ? .55 : .85); dx.drawImage(im, 0, 0); if (id === 'wbed') dx.drawImage(im, 0, 0);   // twice, so the thin outline reads when squashed
+    dx.globalAlpha = a * k * (id === 'wgrey2022' ? .55 : .85); dx.drawImage(im, 0, 0);
     dx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  });
+  // the former floor, as a line
+  imgs.filter(([id]) => id === 'wbed').forEach(([, a]) => {
+    if (a < .01 || k < .01) return;
+    dx.globalAlpha = a * k; dx.strokeStyle = '#fff'; dx.lineWidth = 1.2; dx.lineJoin = 'round'; dx.beginPath();
+    FLOORL.forEach(ln => ln.m.forEach((m, j) => { const q = geoPt(ln.ll[j], m, 1, k, f); j ? dx.lineTo(q[0], q[1]) : dx.moveTo(q[0], q[1]); })); dx.stroke();
   });
   if (k < .01) return;
   // river and old shoreline on land and water; a frame and a name on each plane
@@ -538,7 +548,7 @@ function go(k, instant) {
   VEG.forEach(y => set('veg' + y, 'raster-opacity', on('veg') && s.veg === y ? 1 : 0));
   set('wgrey2022', 'raster-opacity', on('sat') && s.sat === 2022 ? 1 : 0);
   set('wveg2026', 'raster-opacity', on('veg') && s.veg === 2026 ? 1 : 0);
-  set('bed', 'raster-opacity', on('bed') ? .9 : 0);
+  set('bed', 'line-opacity', on('bed') ? .95 : 0);
   set('seen', 'raster-opacity', on('seen') ? 1 : 0);
   set('occ', 'raster-opacity', on('occ') ? 1 : 0);
   set('aoiline', 'line-opacity', on('aoi') ? .9 : 0);
@@ -562,9 +572,12 @@ function go(k, instant) {
   let opts;
   if (s.f in FIT) {
     // fill the whole screen with the study area, so its edges (where our layers stop) stay just outside the frame
-    const km = Math.min(AOI_KM[0] * .96, AOI_KM[1] * .96 * innerWidth / innerHeight);
-    const z = Math.log2(78271.517 * Math.cos(AOI_CENTER[1] * Math.PI / 180) * innerWidth / (km * 1000));
-    opts = {center: AOI_CENTER, zoom: z, bearing: 0, pitch: 0};
+    // the whole study area, centred in the space to the right of the legend (whole-reservoir layers fill around it)
+    const L = PAD.left * .55, Wv = innerWidth - L - PAD.right, Hv = innerHeight - 70;
+    const km = Math.max(AOI_KM[0] * .92, AOI_KM[1] * .92 * Wv / Hv);
+    const z = Math.log2(78271.517 * Math.cos(AOI_CENTER[1] * Math.PI / 180) * Wv / (km * 1000));
+    const shift = (L - PAD.right) / 2 / Wv * km / (111.32 * Math.cos(AOI_CENTER[1] * Math.PI / 180));
+    opts = {center: [AOI_CENTER[0] - shift, AOI_CENTER[1]], zoom: z, bearing: 0, pitch: 0};
   } else if (s.f === 'all') {
     // the whole former reservoir, where all the records are
     const c = [(ALL[0] + ALL[2]) / 2, (ALL[1] + ALL[3]) / 2], kx = (ALL[2] - ALL[0]) * 111.32 * Math.cos(c[1] * Math.PI / 180), ky = (ALL[3] - ALL[1]) * 110.54;
