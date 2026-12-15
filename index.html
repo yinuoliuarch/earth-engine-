@@ -92,7 +92,8 @@ const LABELS = {
 const COL = ['#4db8ff', '#ffb347', '#c792ff'];   // water, land, air
 const F = {banks: [34.53, 47.53, 32], video: [33.93, 47.557, 5.5]};
 const PAD = {left: 364, right: 40, top: 40, bottom: 40};
-const FIT = {AOI: 0};   // fits our satellite image whole
+const FIT = {AOI: 0};
+const AOI_CENTER = [34.752, 47.59], AOI_KM = [68.63, 43.77];   // study area: centre and size
 
 // one shot per sentence of the abstract (subtitles are added in After Effects)
 const STEPS = [
@@ -116,7 +117,7 @@ const base = MAPBOX_TOKEN
   : {tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Base imagery: Esri, Maxar, Earthstar Geographics'};
 const osm = {tiles: ['a', 'b', 'c', 'd'].map(s => `https://${s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png`), tileSize: 256, attribution: '© OpenStreetMap contributors © CARTO'};
 const roads = {tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'], tileSize: 256};
-const zoomFor = ([lon, lat, km]) => Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) * (innerWidth - PAD.left - PAD.right) / (km * 1000));
+const zoomFor = ([lon, lat, km]) => Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * (innerWidth - PAD.left - PAD.right) / (km * 1000));
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -288,9 +289,9 @@ function go(k, instant) {
   // camera
   let opts;
   if (s.f in FIT) {
-    const lons = AOI_C.map(c => c[0]), lats = AOI_C.map(c => c[1]);
-    const cam = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], {padding: PAD});
-    opts = {center: cam.center, zoom: cam.zoom, bearing: 0, pitch: 0};
+    // fill the whole screen with the study area, so its edges (where our layers stop) stay just outside the frame
+    const km = Math.min(AOI_KM[0] * .96, AOI_KM[1] * .96 * innerWidth / innerHeight);
+    opts = {center: AOI_CENTER, zoom: Math.log2(78271.517 * Math.cos(AOI_CENTER[1] * Math.PI / 180) * innerWidth / (km * 1000)), bearing: 0, pitch: 0};
   } else { const fr = F[s.f]; opts = {center: fr.slice(0, 2), zoom: zoomFor(fr), bearing: 0, pitch: 0}; }
   const hold = !(s.f in FIT);
   // names appear once the camera has arrived
