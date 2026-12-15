@@ -67,18 +67,17 @@ body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events:
   <div class="hd"><span>Legend</span><span id="lg-date"></span></div>
   <div class="it" data-k="sat"><span class="sym"><i class="sq" style="background:linear-gradient(135deg,#333,#bbb)"></i></span><span>Sentinel-2 satellite image</span></div>
   <div class="it" data-k="bed"><span class="sym"><i class="outline"></i></span><span>Former reservoir floor</span></div>
-  <div class="it" data-k="veg"><span class="sym"><i class="ramp"></i></span><span>Vegetation, low to high (NDVI)</span></div>
-  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#00b4c8"></i></span><span>Records: fish</span></div>
-  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#8c96ff"></i></span><span>Records: other water life</span></div>
-  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#b13fe0"></i></span><span>Records: birds</span></div>
-  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#f0508a"></i></span><span>Records: land animals</span></div>
-  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#d99a00"></i></span><span>Records: plants and fungi</span></div>
-  <div class="it" data-k="layers"><span class="sym" style="flex-direction:column;align-items:flex-start;gap:3px;height:auto"><i style="width:26px;height:1px;background:#fff"></i><i style="width:26px;height:1px;background:#fff"></i><i style="width:26px;height:1px;background:#fff"></i></span><span>Planes: air, land, water</span></div>
-  <div class="it" data-k="aoi"><span class="sym"><i class="outline" style="border-style:dashed"></i></span><span>Study area</span></div>
+  <div class="it" data-k="veg"><span class="sym"><i class="ramp"></i></span><span>Vegetation (NDVI)</span></div>
+  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#00b4c8"></i></span><span>Fish</span></div>
+  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#8c96ff"></i></span><span>Other water life</span></div>
+  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#b13fe0"></i></span><span>Birds</span></div>
+  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#f0508a"></i></span><span>Land animals</span></div>
+  <div class="it" data-k="rec"><span class="sym"><i class="dot" style="background:#d99a00"></i></span><span>Plants and fungi</span></div>
+  <div class="it" data-k="layers"><span class="sym" style="flex-direction:column;align-items:flex-start;gap:3px;height:auto"><i style="width:26px;height:1px;background:#fff"></i><i style="width:26px;height:1px;background:#fff"></i><i style="width:26px;height:1px;background:#fff"></i></span><span>Air, land, water</span></div>
   <div class="it" data-k="seen"><span class="sym"><i class="sq" style="background:rgba(255,255,255,.3);outline:1.5px solid #fff;outline-offset:-1.5px"></i></span><span>Within 1 km of a record</span></div>
-  <div class="it" data-k="occ"><span class="sym"><i class="sq" style="background:repeating-linear-gradient(135deg,#777 0 2px,#111 2px 5px)"></i></span><span>Occupied left bank (approx.)</span></div>
-  <div class="it" data-k="share"><span class="sym"><i style="width:10px;height:20px;background:linear-gradient(#d99a00 0 40%,#f0508a 40% 75%,#b13fe0 75%)"></i></span><span>Each column: one year of iNaturalist records in the study area, 100%</span></div>
-  <div class="it" data-k="vid"><span class="sym"><i class="dot" style="background:#fff"></i></span><span>Plants identified in local videos</span></div>
+  <div class="it" data-k="occ"><span class="sym"><i class="sq" style="background:repeating-linear-gradient(135deg,#777 0 2px,#111 2px 5px)"></i></span><span>Occupied left bank</span></div>
+  <div class="it" data-k="share"><span class="sym"><i style="width:10px;height:20px;background:linear-gradient(#d99a00 0 40%,#f0508a 40% 75%,#b13fe0 75%)"></i></span><span>Share of each year's records</span></div>
+  <div class="it" data-k="vid"><span class="sym"><i class="dot" style="background:#fff"></i></span><span>Plants seen in local videos</span></div>
 </div>
 
 <div id="note"></div>
@@ -95,7 +94,7 @@ const DRIFT = 0.12;               // slow push-in while a shot holds on the onli
 const LABELS = {
   nik: [34.395, 47.567, 'Nikopol', 'pt'], ene: [34.655, 47.497, 'Enerhodar', 'pt'], mar: [33.93, 47.548, 'Marianske', 'pt'],
   occ: [34.56, 47.455, 'Occupied left bank'], zap: [35.14, 47.84, 'Zaporizhzhia', 'pt'], floor: [34.98, 47.535, 'Former reservoir floor'],
-  aoi: [34.45, 47.765, 'Study area'], rb: [34.6, 47.66, 'Right bank']
+  rb: [34.6, 47.66, 'Right bank']
 };
 const LEFT = {2021: 36, 2022: 12, 2023: 1, 2024: 1, 2025: 0, 2026: 0};   // records on the occupied left bank, by year
 const leftText = y => `Occupied left bank: ${LEFT[y]} record${LEFT[y] === 1 ? '' : 's'}`;
@@ -115,9 +114,9 @@ const STEPS = [
   {name: 'Tree cover',         f: 'AOI',   date: 'Summer 2024',          on: ['bed', 'veg'],                 labels: ['nik', 'ene'], veg: 2024,
    seq: [{veg: 2025, date: 'Summer 2025'}, {veg: 2026, date: 'Summer 2026'}]},
   // 2. who records: the dots leave the map, the same records rearranged
-  {name: 'Records before',     f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'rec', 'aoi'],          labels: ['nik', 'ene', 'zap', 'aoi'], sat: 2022, rec: 'before'},
-  {name: 'Three planes',       f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'bed', 'rec', 'layers', 'aoi'], labels: [], sat: 2022, dots: 'axo'},
-  {name: 'Three planes, after', f: 'all',  date: 'Since June 6, 2023',   on: ['veg', 'bed', 'rec', 'layers', 'aoi'], labels: [], veg: 2026, dots: 'axoghost'},
+  {name: 'Records before',     f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'rec'],          labels: ['nik', 'ene', 'zap'], sat: 2022, rec: 'before'},
+  {name: 'Three planes',       f: 'all',   date: 'Before June 6, 2023',  on: ['sat', 'bed', 'rec', 'layers'], labels: [], sat: 2022, dots: 'axo'},
+  {name: 'Three planes, after', f: 'all',  date: 'Since June 6, 2023',   on: ['veg', 'bed', 'rec', 'layers'], labels: [], veg: 2026, dots: 'axoghost'},
   {name: 'Every day recorded', f: 'all',   date: '2004–2026',            on: ['rec'],                        labels: [], dots: 'calghost'},
   // 3. what they recorded
   {name: 'Share of records',   f: 'AOI',   date: '2019–2026',            on: ['rec', 'share'],               labels: [], dots: 'share'},
@@ -188,8 +187,6 @@ map.on('load', async () => {
   map.addLayer({id: 'floorring', type: 'circle', source: 'records', filter: ['all', ['==', ['get', 'f'], 1], ['==', ['get', 'a'], 1]], paint: {
     'circle-radius': 7, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.6, 'circle-stroke-opacity': 0, 'circle-stroke-opacity-transition': T}});
   // the nine places where plants were identified in local videos
-  map.addSource('aoiline', {type: 'geojson', data: {type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: [...geo.aoi, geo.aoi[0]]}}});
-  map.addLayer({id: 'aoiline', type: 'line', source: 'aoiline', paint: {'line-color': '#fff', 'line-width': 1.4, 'line-dasharray': [4, 3], 'line-opacity': 0, 'line-opacity-transition': T}});
   map.addSource('vidpts', {type: 'geojson', data: {type: 'FeatureCollection', features: EXTRA.videoPts.map(p => ({type: 'Feature', geometry: {type: 'Point', coordinates: p}, properties: {}}))}});
   map.addLayer({id: 'vid', type: 'circle', source: 'vidpts', paint: {'circle-radius': 5, 'circle-color': '#fff', 'circle-opacity': 0, 'circle-opacity-transition': T, 'circle-stroke-color': '#000', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0, 'circle-stroke-opacity-transition': T}});
 
@@ -448,9 +445,6 @@ function drawPlanes(k, alpha, imgs, f) {
     dx.globalAlpha = alpha * k * la; dx.strokeStyle = ln.col; dx.lineWidth = 1; dx.setLineDash(ln.dash || []); dx.beginPath();
     ln.m.forEach((m, j) => { const q = geoPt(ln.ll[j], m, l, k, f); j ? dx.lineTo(q[0], q[1]) : dx.moveTo(q[0], q[1]); }); dx.stroke(); dx.setLineDash([]);
   }));
-  // the study area, dashed, on the land plane
-  dx.globalAlpha = alpha * k * .8; dx.strokeStyle = '#fff'; dx.lineWidth = 1; dx.setLineDash([4, 3]); dx.beginPath();
-  [...CORN, CORN[0]].forEach((c, j) => { const q = geoPt(c.ll, c.m, 1, k, f); j ? dx.lineTo(q[0], q[1]) : dx.moveTo(q[0], q[1]); }); dx.stroke(); dx.setLineDash([]);
   const [w0, s0, w1, s1] = ALL, box = [[w0, s0], [w1, s0], [w1, s1], [w0, s1], [w0, s0]];
   ['Water', 'Land', 'Air'].forEach((name, l) => {
     dx.globalAlpha = alpha * k * .45; dx.strokeStyle = '#fff'; dx.lineWidth = 1; dx.beginPath();
@@ -551,7 +545,6 @@ function go(k, instant) {
   set('bed', 'line-opacity', on('bed') ? .95 : 0);
   set('seen', 'raster-opacity', on('seen') ? 1 : 0);
   set('occ', 'raster-opacity', on('occ') ? 1 : 0);
-  set('aoiline', 'line-opacity', on('aoi') ? .9 : 0);
   const recOn = on('rec') && !s.dots;
   set('rec', 'circle-opacity', recOn ? (s.rec === 'floor' ? .45 : .9) : 0); set('rec', 'circle-stroke-opacity', recOn ? .6 : 0);
   set('floorring', 'circle-stroke-opacity', s.rec === 'floor' ? 1 : 0);
@@ -562,7 +555,7 @@ function go(k, instant) {
   document.getElementById('lg-date').textContent = s.date;
   document.querySelector('#legend [data-k="sat"]').classList.toggle('off', !!s.dots && !on('sat'));   // the base image is listed whenever the map is on screen
   document.querySelector('#legend [data-k="sat"] span:last-child').textContent =
-    mode === 'map' ? 'Street map (OpenStreetMap)' : on('sat') ? `Sentinel-2, summer ${s.sat}` : 'Satellite image (Esri, before 2023)';
+    mode === 'map' ? 'Street map (OpenStreetMap)' : on('sat') ? `Sentinel-2, summer ${s.sat}` : 'Esri imagery, before 2023';
   // shots that step through years
   seqTimers.forEach(clearTimeout);
   seqTimers = (s.seq || []).map((q, j) => setTimeout(() => applySeq(s, q), (j + 1) * SEQ_SECONDS * 1000 + (instant ? 0 : 1600)));
