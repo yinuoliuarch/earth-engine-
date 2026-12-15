@@ -43,7 +43,7 @@ body { font-family: "CST Rectangular", sans-serif; color: #fff; -webkit-font-smo
 #names .nm i { font-style: italic; font-family: "CST Rectangular", sans-serif; }
 
 /* one set of dots that leaves the map: three planes, calendar, five lanes */
-#dots { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: none; }
+#dots { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; display: none; }
 
 /* map controls; H hides everything except map, legend and labels */
 body.rec .ui, body.rec .maplibregl-ctrl { opacity: 0 !important; pointer-events: none; }
@@ -438,6 +438,7 @@ const GROUPS_DOT = ['Fish', 'Other water life', 'Birds', 'Land animals', 'Plants
 function draw(e, geoBoth) {
   const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
   if (dc.width !== Math.round(W * dpr) || dc.height !== Math.round(H * dpr)) { dc.width = Math.round(W * dpr); dc.height = Math.round(H * dpr); }
+  dc.style.width = W + 'px'; dc.style.height = H + 'px';   // keep CSS size at screen size on Retina
   dx.setTransform(dpr, 0, 0, dpr, 0, 0); dx.clearRect(0, 0, W, H);
   dx.globalAlpha = lerp(BGOF(prv), BGOF(cur), e); dx.fillStyle = '#000'; dx.fillRect(0, 0, W, H); dx.globalAlpha = 1;
   const f = axoFrame(), pi = planeImgs(prvS), ci = planeImgs(curS);
